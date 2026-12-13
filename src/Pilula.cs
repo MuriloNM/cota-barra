@@ -249,7 +249,7 @@ namespace CotaBarra {
     List<string> fontes;
 
     string vista = "ambas"; int? manual;
-    string tema = "auto", paleta = PaletaPadrao, estilo = EstiloPadrao, tamanho = TamanhoPadrao, tamanhoCartao = CartaoPadrao, fundo = FundoPadrao, fonte = "JetBrains Mono", monitor, mostrar = "usado";   // monitor null = o principal
+    string tema = "auto", paleta = PaletaPadrao, estilo = EstiloPadrao, tamanho = TamanhoPadrao, tamanhoCartao = CartaoPadrao, fundo = FundoPadrao, fonte = "JetBrains Mono", monitor, mostrar = "usado", antigravity = "0";   // monitor null = o principal
     DateTime escondidaAte = DateTime.MinValue, ultimaVarredura = DateTime.MinValue, ultimoDado = DateTime.MinValue;
     int widgetsDir, bandejaUia; int? iconesEsq, iconesDir;
     string assinatura = "";
@@ -286,9 +286,27 @@ namespace CotaBarra {
         if (visivel && (agora - ultimaVarredura).TotalSeconds >= 60) Varrer();
         if (visivel && (agora - ultimoDado).TotalSeconds >= 15) { ultimoDado = agora; Atualizar(false); }
         if (visivel && agora >= proximaOnda) IniciarOnda();
+        if (visivel && agora >= proximaConsulta) ConsultarAntigravity();
       };
       Varrer();
       forma.Shown += delegate { Atualizar(true); visivel = true; forma.Reforcar(); relogio.Start(); AtualizarVisibilidade(); };
+    }
+
+    // ---------- Antigravity, desligado por padrão ----------
+    // A consulta é de outro programa, que grava um arquivo. Este aqui só o abre e depois lê o arquivo.
+    const int MinutosEntreConsultas = 5;
+    DateTime proximaConsulta = DateTime.MinValue;
+    void ConsultarAntigravity() {
+      if (antigravity != "1") { proximaConsulta = DateTime.MaxValue; return; }
+      proximaConsulta = DateTime.Now.AddMinutes(MinutosEntreConsultas);
+      try {
+        string exe = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "antigravity.exe");
+        if (!File.Exists(exe)) { Registrar("antigravity: falta " + exe); return; }
+        System.Diagnostics.ProcessStartInfo i = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+        System.Diagnostics.Process p = System.Diagnostics.Process.Start(i);
+        p.EnableRaisingEvents = true;
+        p.Exited += delegate { if (p.ExitCode != 0) Registrar("antigravity: o leitor saiu com " + p.ExitCode); p.Dispose(); };
+      } catch (Exception ex) { Registrar("antigravity: " + ex.Message); }
     }
 
     // ---------- Onda de cor nas barras ----------
@@ -317,7 +335,8 @@ namespace CotaBarra {
         if (d.TryGetValue("deslocManual", out o) && o != null) manual = Convert.ToInt32(o);
         vista = Texto(d, "vista", vista); tema = Texto(d, "tema", tema); paleta = Texto(d, "paleta", paleta); estilo = Texto(d, "estilo", estilo);
         tamanho = Texto(d, "tamanho", tamanho); tamanhoCartao = Texto(d, "tamanhoCartao", tamanhoCartao); fundo = Texto(d, "fundo", fundo); fonte = Texto(d, "fonte", fonte); monitor = Texto(d, "monitor", monitor); onda = Texto(d, "onda", onda);
-        mostrar = Texto(d, "mostrar", mostrar);
+        mostrar = Texto(d, "mostrar", mostrar); antigravity = Texto(d, "antigravity", antigravity);
+        Cota.MostrarAntigravity = antigravity == "1";
         // Dias que contam e folgas, por conta: "dias:<conta>" = "12345" (0 = domingo), "folgas:<conta>" = "2026-11-09,..."
         Dictionary<string, string[]> porConta = new Dictionary<string, string[]>();
         foreach (KeyValuePair<string, object> kv in d) {
@@ -357,7 +376,7 @@ namespace CotaBarra {
       try {
         Directory.CreateDirectory(Pasta);
         Dictionary<string, object> d = new Dictionary<string, object>();
-        d["vista"] = vista; d["deslocManual"] = manual; d["tema"] = tema; d["paleta"] = paleta; d["estilo"] = estilo; d["tamanho"] = tamanho; d["tamanhoCartao"] = tamanhoCartao; d["fundo"] = fundo; d["fonte"] = fonte; d["monitor"] = monitor; d["onda"] = onda; d["mostrar"] = mostrar;
+        d["vista"] = vista; d["deslocManual"] = manual; d["tema"] = tema; d["paleta"] = paleta; d["estilo"] = estilo; d["tamanho"] = tamanho; d["tamanhoCartao"] = tamanhoCartao; d["fundo"] = fundo; d["fonte"] = fonte; d["monitor"] = monitor; d["onda"] = onda; d["mostrar"] = mostrar; d["antigravity"] = antigravity;
         Cota.GravarDias();
         File.WriteAllText(Path.Combine(Pasta, "pilula.json"), new JavaScriptSerializer().Serialize(d), new UTF8Encoding(true));   // com BOM, para a versão em PowerShell ler os acentos
       } catch { }
@@ -382,6 +401,8 @@ namespace CotaBarra {
       sc.Chips.Add(Opcao(contas.Count == 2 ? "as duas" : "todas", "ambas", () => vista, v => vista = v));
       foreach (Conta c in contas) sc.Chips.Add(Opcao(c.Rotulo.ToLowerInvariant(), c.Rotulo, () => vista, v => vista = v));
       l.Add(sc);
+      if (Antigravity.Programa() != null || antigravity == "1")
+        l.Add(Grupo("antigravity", () => antigravity, v => { antigravity = v; Cota.MostrarAntigravity = v == "1"; proximaConsulta = DateTime.MinValue; }, "0", "desligado", "1", "ligado"));
       l.Add(Grupo("mostrar", () => mostrar, v => mostrar = v, "usado", "usado", "livre", "quanto falta"));
       // Por conta: os dias que contam no esperado e as folgas desta semana, como um feriado.
       foreach (Conta c in contas) {

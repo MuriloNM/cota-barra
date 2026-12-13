@@ -1,5 +1,5 @@
 ﻿// Leitura do arquivo, fórmula, posição e desenho da pílula e do cartão de detalhe.
-// Só LÊ o arquivo de cota. Não usa rede nem credenciais.
+// Só LÊ arquivos de cota. Não usa rede nem credenciais: a consulta do Antigravity é de outro programa.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -498,7 +498,35 @@ namespace CotaBarra {
     }
 
     // Cada conta é uma chave "ultima:<nome>"; "padrao" vem primeiro. A chave antiga "ultima" não vale.
-    static string RotuloDe(string nome) { return nome == "padrao" ? "Padrão" : nome; }
+    static string RotuloDe(string nome) { return nome == "padrao" ? "Padrão" : nome == Antigravity.Conta ? "Antigravity" : nome; }
+
+    // Antigravity: conta opcional, do arquivo que o leitor à parte grava. A linha é a do Gemini; o Claude de lá entra no lugar do modelo.
+    public static bool MostrarAntigravity;
+    // Sem uso, o Antigravity não manda a data: a semana só começa a contar no primeiro uso.
+    static Leitura ComData(Leitura l, double dias) {
+      if (l == null || l.Usado != 0 || !string.IsNullOrEmpty(l.ResetsAt) || l.Lido == null) return l;
+      return new Leitura { Usado = 0, Lido = l.Lido, ResetsAt = DateTimeOffset.FromUnixTimeMilliseconds(l.Lido.Value).AddDays(dias).ToString("o", CultureInfo.InvariantCulture) };
+    }
+    static Conta SemUsoVerde(Conta c, Leitura original) {
+      if (original != null && original.Usado == 0 && string.IsNullOrEmpty(original.ResetsAt) && c.Estado == "ok") c.Cor = "verde";
+      return c;
+    }
+    public static Conta ContaAntigravity(DateTimeOffset agora, string caminho, bool usarHistorico) {
+      const string n = Antigravity.Conta;
+      Dictionary<string, object> json = File.Exists(caminho) ? LerArquivo(caminho) : null;
+      Leitura l = Extrair(json, "ultima:" + n), l5 = Extrair(json, "cinco_horas:" + n);
+      if (usarHistorico) { Historico.Registrar(n, l); Historico.Registrar(n + "#5h", l5); }   // leitura sem data não entra
+      Conta c = SemUsoVerde(Calcular(ComData(l, 7), RotuloDe(n), agora, usarHistorico ? Historico.De(n) : null, DiasDe(n)), l);
+      c.Nome = n;
+      Calcular5h(c, l5, agora, usarHistorico ? Historico.De(n + "#5h") : null);
+      Leitura lc = Extrair(json, "claude:" + n), lc5 = Extrair(json, "claude_cinco_horas:" + n);
+      Conta m = SemUsoVerde(Calcular(ComData(lc, 7), "Claude", agora, null, DiasDe(n)), lc);
+      if (m.Estado == "ok" || m.Estado == "velha") {
+        Calcular5h(m, ComData(lc5, Janela5hHoras / 24), agora, null);
+        c.Modelos.Add(m);   // aqui o zero interessa: é cota livre
+      }
+      return c;
+    }
     public static List<Conta> Contas(DateTimeOffset agora, string caminho) { return Contas(agora, caminho, false); }
     static List<Conta> Contas(DateTimeOffset agora, string caminho, bool usarHistorico) {
       if (usarHistorico) CarregarDias();   // o /cota dias do plugin pode ter mudado o arquivo
@@ -539,7 +567,11 @@ namespace CotaBarra {
       }
       return lista;
     }
-    public static List<Conta> Contas() { return Contas(DateTimeOffset.Now, Arquivo(), true); }
+    public static List<Conta> Contas() {
+      List<Conta> l = Contas(DateTimeOffset.Now, Arquivo(), true);
+      if (MostrarAntigravity) l.Add(ContaAntigravity(DateTimeOffset.Now, Antigravity.Arquivo(), true));
+      return l;
+    }
 
     // Ordem: posição escolhida pelo usuário, à esquerda da bandeja, à direita dos widgets. null = não cabe.
     public static int? Posicao(int barraEsq, int barraDir, int bandejaEsq, int widgetsDir, int? iconesEsq, int? iconesDir, int largura, int margem, int? manual, out string origem) {
@@ -563,7 +595,7 @@ namespace CotaBarra {
     class Seg { public string Rotulo = "", Usado = "", Resto = "", Cinco = "", Modelo = "", Idade = ""; public Conta Conta, ContaModelo; public bool TemBarra; }
 
     public static string TextoAcaba5h(double min) {
-      if (min <= 0) return "esgotada";
+      if (min < 0.5) return "esgotada";
       int m = (int)Math.Round(min);
       return "acaba em " + (m < 60 ? m + " min" : (m / 60) + " h " + (m % 60).ToString("00"));
     }
@@ -721,6 +753,15 @@ namespace CotaBarra {
       Paleta p = a.Cores;
       float px = (float)((duas ? a.Letra : a.Letra + 2) * esc);
       string fonte = FonteMono(a.Fonte);
+      // Com três linhas ou mais, a letra diminui até caber na barra de tarefas.
+      double letra = a.Letra;
+      if (lista.Count > 2)
+        using (Bitmap med = new Bitmap(1, 1)) using (Graphics gm = Graphics.FromImage(med))
+          for (; letra > 6; letra -= 0.5) {
+            px = (float)(letra * esc);
+            using (Font f = NovaFonte(fonte, px, FontStyle.Regular))
+              if (Math.Ceiling(f.GetHeight(gm) * lista.Count + 2 * (int)(4 * esc)) <= alturaMax) break;
+          }
 
       using (Font fNormal = NovaFonte(fonte, px, FontStyle.Regular))
       using (Font fForte = NovaFonte(fonte, px, FontStyle.Bold))
@@ -728,7 +769,7 @@ namespace CotaBarra {
         fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces | StringFormatFlags.NoWrap;
         List<Seg> linhas = new List<Seg>();
         foreach (Conta c in lista) linhas.Add(Segmentos(c, duas, compacto, a.Barras, a.Livre));
-        int Celulas = a.Letra < 9 ? 14 : 20;   // no menor tamanho, a barra também encurta
+        int Celulas = letra < 9 ? 14 : 20;   // no menor tamanho, a barra também encurta
         int cel = Math.Max(2, (int)(px * 0.30)), vaoCel = Math.Max(1, (int)(px * 0.10));
         bool algumaBarra = false;
         int wRot = 0, wUso = 0, wResto = 0, wCinco = 0, wModelo = 0, wIdade = 0, wPrompt, altura;
@@ -814,6 +855,7 @@ namespace CotaBarra {
         };
         const int Sep = 3;
         Func<Conta, string> linhaRitmo = c => {
+          if (c.Nome == Antigravity.Conta && c.Estado != "ok") return (c.Estado == "velha" ? "leitura velha, " + c.LidaTxt : c.Estado == "vencida" ? "semana vencida" : "sem leitura") + ": o Antigravity não respondeu";
           if (c.Estado == "sem") return "sem leitura: abra o Claude nesta conta";
           if (c.Estado == "plugin-antigo") return "plugin antigo: atualize o cota para a 0.6 ou mais nova";
           if (c.Estado == "vencida") return "semana vencida: abra o Claude nesta conta";
@@ -829,9 +871,10 @@ namespace CotaBarra {
           if (c.DiasHistorico < Cota.DiasParaConfiar) return v;
           return v + " · pela média: " + c.ProjecaoMedia + "%";
         };
-        Func<Conta, string> linhaModelo = m => livre
+        Func<Conta, string> linhaModelo = m => (livre
           ? m.Rotulo.ToLowerInvariant() + ": " + Falta(m.Usado) + "% livre · esperado " + Falta(m.Esperado) + "% · no fim " + Falta(m.Projecao) + "%"
-          : m.Rotulo.ToLowerInvariant() + ": " + m.Usado + "% · esperado " + m.Esperado + "% · projeção " + m.Projecao + "%";
+          : m.Rotulo.ToLowerInvariant() + ": " + m.Usado + "% · esperado " + m.Esperado + "% · projeção " + m.Projecao + "%")
+          + (m.Tem5h ? " · 5h: " + (livre ? Falta(m.Uso5h) + "% livre" : m.Uso5h + "%") : "");
         // A largura é a da barra (ou a da linha dos três números, se for maior). Texto mais comprido quebra nos " · ".
         int larg = wBarra, alt, folga = (int)(12 * esc);
         float hN, hP;

@@ -20,7 +20,7 @@ Inside Claude, the plugin shows the same pace in text:
 Cota semanal 21% (esperado 34%) 🟢 Folga · projeção 62% · Reseta em 4.6d · Pode gastar 17%/dia
 ```
 
-It needs the [`cota` plugin](https://github.com/MuriloNM/claude-cota), which runs inside Claude and saves the reading. This program only reads that file: **no network, no credentials, and it never writes to the plugin's file**.
+It needs the [`cota` plugin](https://github.com/MuriloNM/claude-cota), which runs inside Claude and saves the reading. This program only reads that file: **no network, no credentials, and it never writes to the plugin's file**. The one exception is optional and off by default: [the Antigravity quota](#antigravity-quota-optional).
 
 It is an unsigned prototype. It only updates while Claude is open. The interface is in Brazilian Portuguese.
 
@@ -59,7 +59,7 @@ The account is called `Trabalho` by default. To change it, edit the name at the 
 
 ## Antivirus
 
-New, unsigned programs can get blocked. McAfee flagged this one as a "virus or potentially unwanted program" on the author's PC. The cause is unconfirmed; it is treated as a false positive because the program uses no network and no credentials.
+New, unsigned programs can get blocked. McAfee flagged this one as a "virus or potentially unwanted program" on the author's PC. The cause is unconfirmed; it is treated as a false positive because the program, by default, uses no network and no credentials.
 
 Don't take that on trust: the source is in [`src/`](src/), and the program's `SHA-256` is in the text of the [release page](https://github.com/MuriloNM/cota-barra/releases/latest). The digest GitHub shows next to the download is the zip's. You can also compile it yourself: delete the `bin` folder and run `instalar.cmd`, which uses the compiler that ships with Windows. A locally compiled file can be blocked too.
 
@@ -91,6 +91,12 @@ In `%LOCALAPPDATA%\cota-barra`: preferences. In `%USERPROFILE%\.cota-barra`, sha
 ## The 5-hour window and per-model quota
 
 If the plan has them, they show up with plugin 0.8 or newer. A model's quota only appears when it has usage this week: someone who never used Fable doesn't see that line. The card shows the 5-hour window as a bar: filled is used, light is where the window should close at the current speed, and the tick is how much time has passed.
+
+## Antigravity quota (optional)
+
+Off by default. If Google Antigravity's command-line tool (`%USERPROFILE%\.gemini\bin\agy.exe`) is installed, the right-click panel shows "antigravity: desligado / ligado". When on, a third line shows the week and the 5-hour window of its Gemini models, plus the week of its Claude models, which is separate from your Claude accounts.
+
+A separate program, `bin\antigravity.exe`, does the reading: every 5 minutes, while the pill is visible, it runs `agy -p "/quota"`, which spends no quota, and writes `%USERPROFILE%\.cota-barra\antigravity.json`. `agy` uses the network with the login it already has; neither the pill nor the reader touches credentials. If `agy` does not answer, the last good reading stays.
 
 ## For developers
 

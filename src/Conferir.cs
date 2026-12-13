@@ -336,6 +336,39 @@ namespace CotaBarra {
       using (Bitmap sm =Desenho.Pilula(new[] { C(18, 84, 1) }, 1.5, 60, false, new Aparencia())) using (Bitmap cmb = Desenho.Pilula(new[] { cm }, 1.5, 60, false, new Aparencia()))
         Confere("modelo aparece na pílula", cmb.Width > sm.Width, true);
 
+      Console.WriteLine("--- Antigravity");
+      {
+        string balde = "{{\"id\":\"{0}\",\"remaining_fraction\":{1}{2}}}", dt = ",\"reset_time\":\"" + Agora.AddHours(64).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ") + "\"", dt5 = ",\"reset_time\":\"" + Agora.AddHours(3).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ") + "\"";
+        Func<string, string> resp = st => "{\"status\":\"" + st + "\",\"command\":{\"data\":{\"groups\":[{\"buckets\":[" + string.Format(balde, "gemini-weekly", "0.64", dt) + "," + string.Format(balde, "gemini-5h", "0.0016", dt5) + "]},{\"buckets\":[" + string.Format(balde, "3p-weekly", "1", "") + "," + string.Format(balde, "3p-5h", "1", "") + "]}]}}}";
+        Confere("resposta com erro: não converte", Antigravity.Converter(resp("ERROR"), lidoMs), null);
+        Confere("resposta quebrada: não converte", Antigravity.Converter("{\"status\":", lidoMs), null);
+        string tmpA = Path.Combine(Path.GetTempPath(), "cota-barra-teste-" + Guid.NewGuid().ToString("N") + ".json");
+        Conta semArq = Cota.ContaAntigravity(Agora, tmpA, false);
+        Confere("sem arquivo: sem leitura", semArq.Estado, "sem");
+        File.WriteAllText(tmpA, Antigravity.Converter(resp("SUCCESS"), lidoMs));
+        Conta ag = Cota.ContaAntigravity(Agora, tmpA, false);
+        Confere("sobra vira usado", ag.Usado, 36);
+        Confere("5 h do Gemini", ag.Uso5h, 100);
+        Confere("5 h no fim: esgotada", Desenho.TextoAcaba5h(ag.Acaba5hMin), "esgotada");
+        Confere("Claude sem uso aparece", ag.Modelos.Count == 1 && ag.Modelos[0].Rotulo == "Claude" && ag.Modelos[0].Usado == 0, true);
+        Confere("Claude sem uso fica verde", ag.Modelos[0].Cor, "verde");
+        Confere("Claude tem 5 h no cartão", ag.Modelos[0].Tem5h && ag.Modelos[0].Uso5h == 0, true);
+        Conta agVelha = Cota.ContaAntigravity(Agora.AddHours(3), tmpA, false);
+        Confere("sem resposta nova: leitura velha", agVelha.Estado, "velha");
+        File.Delete(tmpA);
+        foreach (double escala in new[] { 1.0, 1.5, 2.0 }) {
+          int max = (int)(40 * escala);
+          using (Bitmap b3 = Desenho.Pilula(new[] { C(42, 80, 1), C(27, 95, 1), ag }, escala, 1000, false, new Aparencia { Letra = 10 }))
+          using (Bitmap b3m = Desenho.Pilula(new[] { C(42, 80, 1), C(27, 95, 1), ag }, escala, max, false, new Aparencia { Letra = 10 }))
+            Confere("três linhas: letra diminui na escala " + escala, b3m.Height <= max && b3m.Width < b3.Width, true);
+        }
+        if (a.Length > 0) {
+          Directory.CreateDirectory(a[0]);
+          using (Bitmap b = Desenho.Pilula(new[] { C(42, 80, 1), C(27, 95, 1), ag }, 2, 80, false, new Aparencia { AlfaFundo = 245, NomePaleta = "terminal" })) b.Save(Path.Combine(a[0], "antigravity-pilula.png"));
+          using (Bitmap b = Desenho.Cartao(new[] { ag, agVelha, semArq }, 1.5, new Aparencia { NomePaleta = "terminal" })) b.Save(Path.Combine(a[0], "antigravity-cartao.png"));
+        }
+      }
+
       Console.WriteLine("--- Cota real agora");
       foreach (Conta c in Cota.Contas())
         Console.WriteLine(c.Rotulo + ": " + c.Estado + " " + c.Cor + " " + c.Usado + "% / " + c.Esperado + "% -> " + c.Projecao + "% (" + c.Idade + ")");
