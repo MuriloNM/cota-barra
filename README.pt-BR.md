@@ -20,7 +20,7 @@ Dentro do Claude, o plugin mostra o mesmo ritmo em texto:
 Cota semanal 21% (esperado 34%) 🟢 Folga · projeção 62% · Reseta em 4.6d · Pode gastar 17%/dia
 ```
 
-Precisa do [plugin `cota`](https://github.com/MuriloNM/claude-cota), que roda dentro do Claude e guarda a leitura. Este programa só lê esse arquivo: **não usa rede, não usa credenciais e nunca grava no arquivo do plugin**.
+Precisa do [plugin `cota`](https://github.com/MuriloNM/claude-cota), que roda dentro do Claude e guarda a leitura. Este programa só lê esse arquivo: **não usa rede, não usa credenciais e nunca grava no arquivo do plugin**. A única exceção é opcional e vem desligada: [a cota do Antigravity](#cota-do-antigravity-opcional).
 
 É um protótipo, sem assinatura digital. Só atualiza com o Claude aberto.
 
@@ -51,7 +51,7 @@ A conta se chama `Trabalho` por padrão. Para mudar, edite o nome no começo dos
 
 ## Antivírus
 
-Programas novos e sem assinatura podem ser barrados. O McAfee barrou este como "vírus ou software possivelmente indesejado" no PC do autor. O motivo não foi confirmado; o alerta é tratado como falso positivo porque o programa não usa rede nem credenciais.
+Programas novos e sem assinatura podem ser barrados. O McAfee barrou este como "vírus ou software possivelmente indesejado" no PC do autor. O motivo não foi confirmado; o alerta é tratado como falso positivo porque o programa, por padrão, não usa rede nem credenciais.
 
 Não precisa confiar nisso: o código está em [`src/`](src/), e o `SHA-256` do programa está no texto da [página da versão](https://github.com/MuriloNM/cota-barra/releases/latest). O código que o GitHub mostra ao lado do download é o do zip. Você também pode compilar: apague a pasta `bin` e rode `instalar.cmd`, que usa o compilador que já vem no Windows. Um arquivo compilado por você também pode ser barrado.
 
@@ -83,6 +83,12 @@ Em `%LOCALAPPDATA%\cota-barra`: preferências. Em `%USERPROFILE%\.cota-barra`, e
 ## Janela de 5 h e cota por modelo
 
 Se o plano tiver, elas aparecem com o plugin 0.8 ou mais novo. A cota de um modelo só aparece quando ele tem uso na semana: quem nunca usou o Fable não vê essa linha. O cartão mostra a janela de 5 h em barra: cheio é o usado, claro é onde a janela deve fechar na velocidade atual, e o risco é o tempo que já passou.
+
+## Cota do Antigravity (opcional)
+
+Vem desligada. Se o programa de linha de comando do Google Antigravity (`%USERPROFILE%\.gemini\bin\agy.exe`) está instalado, o painel do botão direito mostra "antigravity: desligado / ligado". Ligada, uma terceira linha mostra a semana e as 5 horas dos modelos Gemini de lá, e a semana dos modelos Claude de lá, que é separada das suas contas do Claude.
+
+Quem lê é um programa à parte, `bin\antigravity.exe`: a cada 5 minutos, com a pílula visível, ele roda `agy -p "/quota"`, que não gasta cota, e grava `%USERPROFILE%\.cota-barra\antigravity.json`. O `agy` usa a rede com o login que ele já tem; nem a pílula nem o leitor tocam em credenciais. Se o `agy` não responde, fica a última leitura boa.
 
 ## Para quem for mexer
 

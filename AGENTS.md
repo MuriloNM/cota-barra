@@ -5,7 +5,7 @@ A person asked you to help with this repository. This guide applies to any assis
 ## What this is
 
 - **`cota` plugin** ([MuriloNM/claude-cota](https://github.com/MuriloNM/claude-cota)): runs inside Claude and saves the weekly quota reading.
-- **cota-barra** (this repository): a small Windows 11 program that shows that reading over the taskbar, called "the pill". It only reads a local file. It uses no network and no credentials. It needs the plugin.
+- **cota-barra** (this repository): a small Windows 11 program that shows that reading over the taskbar, called "the pill". It only reads a local file. It uses no network and no credentials. It needs the plugin. Optional and off by default: the Antigravity quota, read by a separate program (`bin\antigravity.exe`) that runs the person's own `agy`, which uses the network.
 
 ## Step 1. Ask first
 
@@ -85,12 +85,13 @@ Then the person chooses: create the exception themselves, or give up on the pill
 
 - Disable the antivirus, change its settings or add exceptions.
 - Turn on "abrir com o windows" (start with Windows) or edit the registry.
+- Turn on "antigravity" in the settings panel.
 - Read or use credential files, such as `.credentials.json`.
 - Write to the plugin's files in `~/.claude/plugins/store`.
 
 ## Uninstall
 
-Right-click the pill, turn off "abrir com o windows" if it is on, and click "fechar". Then delete `%LOCALAPPDATA%\Programs\cota-barra`, `%LOCALAPPDATA%\cota-barra` and `%USERPROFILE%\.cota-barra\historico.tsv`.
+Right-click the pill, turn off "abrir com o windows" if it is on, and click "fechar". Then delete `%LOCALAPPDATA%\Programs\cota-barra`, `%LOCALAPPDATA%\cota-barra`, `%USERPROFILE%\.cota-barra\historico.tsv` and `%USERPROFILE%\.cota-barra\antigravity.json`.
 
 ## Changing the code
 
